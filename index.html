@@ -552,7 +552,7 @@ body{background:#f5f6f8;color:#243047} #mainWrapper{background-color:#f5f6f8}.he
 
 <div class="modal" id="addM"><div class="m-box">
     <h3 id="txt-m-add-title">Chi Tiết Lớp Học</h3>
-    <input type="hidden" id="editIdx"><button type="button" onclick="journalFromEvent()">Viết báo cáo / Xem nhật ký</button>
+    <input type="hidden" id="editIdx">
     <label id="lbl-name">Tên học viên</label><input type="text" id="mName">
     <label id="lbl-date">Ngày (DD/MM)</label><input type="text" id="mDate">
     <label for="editYear" id="editYearLabel">Năm</label><select id="editYear"></select>
@@ -2318,7 +2318,6 @@ async function openJournal(ev){
   journalClassChanged();
   if(!names.length)jStatus('Chưa có lớp. Hãy thêm một ca dạy trước.');
 }
-function journalFromEvent(){let i=J('editIdx').value;if(i==='')return showToast('Hãy lưu ca dạy trước.');closeM('addM');openJournal(appEvents[Number(i)])}
 function journalClass(){return jData[jKey(J('jClass').value)]||{name:J('jClass').value,reports:{}}}
 function journalStudents(name=J('jClass').value){
   const parts=name.split('+').map(n=>n.trim()).filter(Boolean);
@@ -2772,8 +2771,12 @@ function form(ev){
  <div data-for="assign">${area('rvTask','Bài giao thay buổi học (mỗi dòng một mục)',r.task)}<label class="fld">Hạn nộp<input id="rvDue" value="${x(r.due||'')}" placeholder="11pm 28/12"></label>${area('rvOld','Bài cũ cần nộp',r.old)}</div>
  <div data-for="ok late assign">${area('rvHw','Bài về nhà / chuẩn bị buổi sau (mỗi dòng một mục)',r.hw)}</div>
  ${area('rvNote','Ghi chú thêm',r.note)}
+ <label class="fld">Màu ảnh báo cáo <input type="color" id="rvColor"></label>
  <p class="fld">Ảnh gửi Zalo (tự cập nhật theo các ô đã chọn)</p><img id="rvImg" alt="Ảnh báo cáo buổi học"><textarea id="rvOut" hidden readonly></textarea>
  <div class="acts"><button class="action-btn" data-a="x">Đóng</button><button class="action-btn" data-a="c">Sao chép chữ</button><button class="action-btn" data-a="d">Tải ảnh</button><button class="action-btn b-add" data-a="img">Sao chép ảnh Zalo</button><button class="action-btn b-add" data-a="s">Lưu báo cáo</button></div>`;
+ const color=r.color||all.filter(e=>e.review?.color).pop()?.review.color;
+ if(color){$('rvColor').value=color;$('rvColor').dataset.set='1'}
+ $('rvColor').oninput=()=>$('rvColor').dataset.set='1';
  sync();openM('rvM');
 }
 const q=s=>[...box.querySelectorAll(s+':checked')].map(i=>i.value),v=id=>$(id).value.trim();
@@ -2784,6 +2787,7 @@ function read(){
   r.listenOther=v('ot-listen');for(const k in SK){const l=q(`[name=lv-${k}]`)[0],other=v('ot-'+k),tags=q(`[name=tg-${k}]`),has=l!==''&&l!==undefined;if(has||other||tags.length)r[k]={...(has?{lv:+l}:{}),tags,other}}}
  if(status==='assign'){r.task=v('rvTask');r.due=v('rvDue');r.old=v('rvOld')}
  if(status!=='sudden')r.hw=v('rvHw');
+ if($('rvColor').dataset.set)r.color=$('rvColor').value;
  return r;
 }
 function model(r){
@@ -2795,13 +2799,13 @@ function model(r){
  for(const k in SK)if(r[k]){const o=r[k],extra=[...o.tags,o.other].filter(Boolean).join(', ');c.push(SK[k][0]+': '+(o.lv===undefined?extra:SK[k][1][o.lv].toLowerCase()+(extra?' ('+extra+')':'')))}
  if(r.note)c.push(r.note);
  const inc=r.status==='sudden'?'Nghỉ đột xuất':r.status==='assign'?'Giao bài tập: '+lines(r.task).join('; '):r.inclass||'';
- return {date:cur.date.slice(0,5)+(r.status==='assign'?' (Off có assignment)':''),inclass:inc,comments:c.join('\n'),hw:r.hw||'',color:r.status==='assign'?'#c9daf8':'#d9ead3',studentComments:[]};
+ return {date:cur.date.slice(0,5)+(r.status==='assign'?' (Off có assignment)':''),inclass:inc,comments:c.join('\n'),hw:r.hw||'',color:r.color||(r.status==='assign'?'#c9daf8':'#d9ead3'),studentComments:[]};
 }
 const text=r=>{const m=model(r);return `Date: ${m.date}\nInclass: ${m.inclass}\nComments:\n${m.comments}${m.hw?'\nHW:\n'+m.hw:''}`};
 let shot=null,timer;
 function draw(){journalFontReady.catch(()=>{}).then(()=>{if(!cur)return;shot=journalCanvas(model(read()));$('rvImg').src=shot.toDataURL('image/png')})}
 const png=()=>journalFontReady.catch(()=>{}).then(()=>new Promise((ok,no)=>journalCanvas(model(read())).toBlob(b=>b?ok(b):no(),'image/png')));
-function sync(){const s=q('[name=st]')[0];box.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(s));$('rvOut').value=text(read());clearTimeout(timer);timer=setTimeout(draw,150)}
+function sync(){const s=q('[name=st]')[0];if(!$('rvColor').dataset.set)$('rvColor').value=s==='assign'?'#c9daf8':'#d9ead3';box.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(s));$('rvOut').value=text(read());clearTimeout(timer);timer=setTimeout(draw,150)}
 box.oninput=box.onchange=sync;
 box.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='x')return closeM('rvM');
  if(a==='img'){const fail=()=>showToast('Không chép được tự động. Nhấn giữ hoặc chuột phải vào ảnh để sao chép.');try{return navigator.clipboard.write([new ClipboardItem({'image/png':png()})]).then(()=>showToast('Đã chép ảnh. Mở Zalo rồi dán.'),fail)}catch(err){return fail()}}
