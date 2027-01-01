@@ -2815,13 +2815,15 @@ const b=document.createElement('button');b.type='button';b.className='action-btn
 b.onclick=()=>{const i=$('editIdx').value;if(i==='')return showToast('Hãy lưu ca dạy trước.');closeM('addM');form(appEvents[+i])};$('editIdx').after(b);
 
 function progress(){
- const names=[...new Set(appEvents.map(e=>e.name))].sort((a,b)=>a.localeCompare(b,'vi'));if(!names.includes(who))who=names[0]||'';
+ const now=new Date(),today=order(fullDate(now)),cutoff=order(fullDate(new Date(now.getFullYear(),now.getMonth()-2,now.getDate()))),last={},active=new Set();
+ appEvents.forEach(e=>{const d=order(e.date);if(d>=cutoff)active.add(e.name);const k=d+e.start.padStart(5,'0');if(d<=today&&k>(last[e.name]?.k||''))last[e.name]={k,date:e.date}});
+ const names=[...active].sort((a,b)=>(last[b]?.k||'').localeCompare(last[a]?.k||'')||a.localeCompare(b,'vi'));if(!names.includes(who))who=names[0]||'';
  const all=sessions(who),done=all.filter(e=>e.review),R=done.map(e=>e.review);
  const tot=R.reduce((n,r)=>n+(r.total||0),0),dn=R.reduce((n,r)=>n+(r.total?r.done.length:0),0),cnt=s=>R.filter(r=>r.status===s).length;
  const row=(n,items)=>items.length?`<div class="trend"><b>${n}</b>${items.slice(-8).map(i=>`<span class="lv${i[2]}"><small>${x(i[0].slice(0,5))}</small>${x(i[1])}</span>`).join('')}</div>`:'';
  const skills=row('Nghe',done.filter(e=>e.review.listen).map(e=>{const [a,c]=e.review.listen;return [e.date,a+'/'+c,a/c<.5?0:a/c<.75?1:2]}))+
   Object.entries(SK).map(([k,[n,lv]])=>row(n,done.filter(e=>e.review[k]?.lv!==undefined).map(e=>{const l=e.review[k].lv;return [e.date,lv[l],Math.round(l/(lv.length-1)*2)]}))).join('');
- pv.innerHTML=`<h2>Tiến trình học viên</h2><div class="pgrid"><div class="plist">${names.map(n=>`<button data-n="${x(n)}" class="${n===who?'on':''}">${x(n)}</button>`).join('')||'Chưa có học viên.'}</div><div>
+ pv.innerHTML=`<h2>Tiến trình học viên</h2><div class="pgrid"><div class="plist">${names.map(n=>`<button data-n="${x(n)}" class="${n===who?'on':''}">${x(n)}<small>${last[n]?'Gần nhất '+x(last[n].date.slice(0,5)):'Sắp học'}</small></button>`).join('')||'Chưa có học viên.'}</div><div>
  <h3>${x(who)}</h3><div class="stats"><div><b>${tot?Math.round(dn/tot*100)+'%':'–'}</b>Hoàn thành bài (${dn}/${tot})</div><div><b>${cnt('late')}</b>Lần trễ</div><div><b>${cnt('sudden')}</b>Nghỉ đột xuất</div><div><b>${cnt('assign')}</b>Off có assignment</div></div>
  ${skills||'<p>Chưa có đánh giá. Bấm một ca dạy trong lịch, chọn “Báo cáo cuối buổi”.</p>'}
  <h4>Các buổi gần đây</h4>${all.filter(e=>e.review||order(e.date)<=order(fullDate(new Date()))).slice(-8).reverse().map(e=>`<button class="sess" data-i="${appEvents.indexOf(e)}">${x(e.date)} · ${x(e.start)} <em>${e.review?STAT[e.review.status]:'Chưa báo cáo'}</em></button>`).join('')}</div></div>`;
@@ -2840,7 +2842,7 @@ pv.onclick=e=>{const n=e.target.closest('[data-n]'),i=e.target.closest('[data-i]
 #side:not(:hover):not(.open):not(:has(:focus-visible)) :is([data-go] span,.brand span){visibility:hidden}
 #burger{display:none}#view-progress{display:none}.pg #view-progress{display:block}.pg #view-schedule,.pg #yearBar{display:none!important}
 .pgrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px}.plist{display:flex;flex-direction:column;gap:4px}
-.plist button,.sess{border:1px solid #e2e8f0;background:#fff;color:#243047;border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit}.plist .on{background:#101d33;color:#fff}.sess{display:block;width:100%;margin-bottom:6px}.sess em{float:right}
+.plist button,.sess{border:1px solid #e2e8f0;background:#fff;color:#243047;border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit}.plist small{display:block;opacity:.65;font-size:12px}.plist .on{background:#101d33;color:#fff}.sess{display:block;width:100%;margin-bottom:6px}.sess em{float:right}
 .stats{display:flex;flex-wrap:wrap;gap:10px}.stats div{flex:1;min-width:130px;border:1px solid #e2e8f0;border-radius:12px;padding:12px}.stats b{display:block;font-size:26px}
 .trend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}.trend>b{width:80px}.trend span{border-radius:8px;padding:4px 10px;font-size:13px}.trend small{display:block;opacity:.7}.lv0{background:#fee2e2}.lv1{background:#fef3c7}.lv2{background:#dcfce7}
 #rvM .m-box{max-width:660px}#rvM fieldset{border:1px solid #e2e8f0;border-radius:10px;margin:10px 0}#rvM fieldset>input{width:80px}#rvM fieldset>input.other{display:block;width:100%;margin:8px 0 2px}.fld{display:block;margin:8px 0}
