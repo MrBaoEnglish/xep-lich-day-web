@@ -2767,8 +2767,8 @@ function form(ev){
  ${prev.length?`<fieldset><legend>Bài đã giao ${x(before.date)}: tích mục đã làm</legend>${prev.map((p,i)=>chk('done',i,p,(r.done||[]).includes(p))).join('')}</fieldset>`:''}
  <div data-for="ok late">${area('rvIn','Nội dung trên lớp',r.inclass)}
   <div>${chk('beh','Chuẩn bị tốt','Chuẩn bị tốt',(r.beh||[]).includes('Chuẩn bị tốt'))}${chk('beh','Tập trung','Tập trung',(r.beh||[]).includes('Tập trung'))}</div>
-  <fieldset><legend>Nghe (số câu đúng)</legend><input type="number" id="rvL1" min="0" value="${x(r.listen?.[0]??'')}" aria-label="Số câu đúng"> / <input type="number" id="rvL2" min="1" value="${x(r.listen?.[1]??'')}" aria-label="Tổng số câu"></fieldset>
-  ${Object.entries(SK).map(([k,[n,lv,tg]])=>`<fieldset><legend>${n}</legend>${chk('lv-'+k,'','Không học',r[k]?.lv===undefined,'radio')}${lv.map((l,i)=>chk('lv-'+k,i,l,r[k]?.lv===i,'radio')).join('')}<div class="tags">${tg.map(t=>chk('tg-'+k,t,t,r[k]?.tags?.includes(t))).join('')}</div></fieldset>`).join('')}</div>
+  <fieldset><legend>Nghe (số câu đúng)</legend><input type="number" id="rvL1" min="0" value="${x(r.listen?.[0]??'')}" aria-label="Số câu đúng"> / <input type="number" id="rvL2" min="1" value="${x(r.listen?.[1]??'')}" aria-label="Tổng số câu"><input class="other" id="ot-listen" placeholder="Khác: gõ thêm nhận xét" aria-label="Nghe: nhận xét khác" value="${x(r.listenOther||'')}"></fieldset>
+  ${Object.entries(SK).map(([k,[n,lv,tg]])=>`<fieldset><legend>${n}</legend>${chk('lv-'+k,'','Không học',r[k]?.lv===undefined,'radio')}${lv.map((l,i)=>chk('lv-'+k,i,l,r[k]?.lv===i,'radio')).join('')}<div class="tags">${tg.map(t=>chk('tg-'+k,t,t,r[k]?.tags?.includes(t))).join('')}</div><input class="other" id="ot-${k}" placeholder="Khác: gõ thêm nhận xét" aria-label="${n}: nhận xét khác" value="${x(r[k]?.other||'')}"></fieldset>`).join('')}</div>
  <div data-for="assign">${area('rvTask','Bài giao thay buổi học (mỗi dòng một mục)',r.task)}<label class="fld">Hạn nộp<input id="rvDue" value="${x(r.due||'')}" placeholder="11pm 28/12"></label>${area('rvOld','Bài cũ cần nộp',r.old)}</div>
  <div data-for="ok late assign">${area('rvHw','Bài về nhà / chuẩn bị buổi sau (mỗi dòng một mục)',r.hw)}</div>
  ${area('rvNote','Ghi chú thêm',r.note)}
@@ -2781,7 +2781,7 @@ function read(){
  const status=q('[name=st]')[0],r={status,note:v('rvNote'),done:q('[name=done]').map(i=>prev[i]),total:prev.length};
  if(status==='late')r.late=+v('rvLate')||'';
  if(status==='ok'||status==='late'){r.inclass=v('rvIn');r.beh=q('[name=beh]');if(v('rvL1')!==''&&+v('rvL2')>0&&+v('rvL1')<=+v('rvL2'))r.listen=[+v('rvL1'),+v('rvL2')];
-  for(const k in SK){const l=q(`[name=lv-${k}]`)[0];if(l!==''&&l!==undefined)r[k]={lv:+l,tags:q(`[name=tg-${k}]`)}}}
+  r.listenOther=v('ot-listen');for(const k in SK){const l=q(`[name=lv-${k}]`)[0],other=v('ot-'+k),tags=q(`[name=tg-${k}]`),has=l!==''&&l!==undefined;if(has||other||tags.length)r[k]={...(has?{lv:+l}:{}),tags,other}}}
  if(status==='assign'){r.task=v('rvTask');r.due=v('rvDue');r.old=v('rvOld')}
  if(status!=='sudden')r.hw=v('rvHw');
  return r;
@@ -2791,7 +2791,8 @@ function model(r){
  if(r.status==='assign'){c.push('Hoàn thành: '+lines(r.task).join('; '));if(r.due)c.push('Deadline: '+r.due);if(r.old)c.push('Nộp bài cũ: '+lines(r.old).join('; '))}
  if(r.total)c.push(`Bài đã giao: làm ${r.done.length}/${r.total} mục (${Math.round(r.done.length/r.total*100)}%)`);
  if(r.beh?.length)c.push(r.beh.join(', '));if(r.listen)c.push(`Nghe: ${r.listen[0]}/${r.listen[1]}`);
- for(const k in SK)if(r[k])c.push(`${SK[k][0]}: ${SK[k][1][r[k].lv].toLowerCase()}${r[k].tags.length?' ('+r[k].tags.join(', ')+')':''}`);
+ if(r.listenOther)c.push('Nghe: '+r.listenOther);
+ for(const k in SK)if(r[k]){const o=r[k],extra=[...o.tags,o.other].filter(Boolean).join(', ');c.push(SK[k][0]+': '+(o.lv===undefined?extra:SK[k][1][o.lv].toLowerCase()+(extra?' ('+extra+')':'')))}
  if(r.note)c.push(r.note);
  const inc=r.status==='sudden'?'Nghỉ đột xuất':r.status==='assign'?'Giao bài tập: '+lines(r.task).join('; '):r.inclass||'';
  return {date:cur.date.slice(0,5)+(r.status==='assign'?' (Off có assignment)':''),inclass:inc,comments:c.join('\n'),hw:r.hw||'',color:r.status==='assign'?'#c9daf8':'#d9ead3',studentComments:[]};
@@ -2819,7 +2820,7 @@ function progress(){
  const tot=R.reduce((n,r)=>n+(r.total||0),0),dn=R.reduce((n,r)=>n+(r.total?r.done.length:0),0),cnt=s=>R.filter(r=>r.status===s).length;
  const row=(n,items)=>items.length?`<div class="trend"><b>${n}</b>${items.slice(-8).map(i=>`<span class="lv${i[2]}"><small>${x(i[0].slice(0,5))}</small>${x(i[1])}</span>`).join('')}</div>`:'';
  const skills=row('Nghe',done.filter(e=>e.review.listen).map(e=>{const [a,c]=e.review.listen;return [e.date,a+'/'+c,a/c<.5?0:a/c<.75?1:2]}))+
-  Object.entries(SK).map(([k,[n,lv]])=>row(n,done.filter(e=>e.review[k]).map(e=>{const l=e.review[k].lv;return [e.date,lv[l],Math.round(l/(lv.length-1)*2)]}))).join('');
+  Object.entries(SK).map(([k,[n,lv]])=>row(n,done.filter(e=>e.review[k]?.lv!==undefined).map(e=>{const l=e.review[k].lv;return [e.date,lv[l],Math.round(l/(lv.length-1)*2)]}))).join('');
  pv.innerHTML=`<h2>Tiến trình học viên</h2><div class="pgrid"><div class="plist">${names.map(n=>`<button data-n="${x(n)}" class="${n===who?'on':''}">${x(n)}</button>`).join('')||'Chưa có học viên.'}</div><div>
  <h3>${x(who)}</h3><div class="stats"><div><b>${tot?Math.round(dn/tot*100)+'%':'–'}</b>Hoàn thành bài (${dn}/${tot})</div><div><b>${cnt('late')}</b>Lần trễ</div><div><b>${cnt('sudden')}</b>Nghỉ đột xuất</div><div><b>${cnt('assign')}</b>Off có assignment</div></div>
  ${skills||'<p>Chưa có đánh giá. Bấm một ca dạy trong lịch, chọn “Báo cáo cuối buổi”.</p>'}
@@ -2842,7 +2843,7 @@ pv.onclick=e=>{const n=e.target.closest('[data-n]'),i=e.target.closest('[data-i]
 .plist button,.sess{border:1px solid #e2e8f0;background:#fff;color:#243047;border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit}.plist .on{background:#101d33;color:#fff}.sess{display:block;width:100%;margin-bottom:6px}.sess em{float:right}
 .stats{display:flex;flex-wrap:wrap;gap:10px}.stats div{flex:1;min-width:130px;border:1px solid #e2e8f0;border-radius:12px;padding:12px}.stats b{display:block;font-size:26px}
 .trend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}.trend>b{width:80px}.trend span{border-radius:8px;padding:4px 10px;font-size:13px}.trend small{display:block;opacity:.7}.lv0{background:#fee2e2}.lv1{background:#fef3c7}.lv2{background:#dcfce7}
-#rvM .m-box{max-width:660px}#rvM fieldset{border:1px solid #e2e8f0;border-radius:10px;margin:10px 0}#rvM fieldset>input{width:80px}.fld{display:block;margin:8px 0}
+#rvM .m-box{max-width:660px}#rvM fieldset{border:1px solid #e2e8f0;border-radius:10px;margin:10px 0}#rvM fieldset>input{width:80px}#rvM fieldset>input.other{display:block;width:100%;margin:8px 0 2px}.fld{display:block;margin:8px 0}
 .pill{display:inline-block;margin:3px}.pill input{position:absolute;opacity:0;width:1px!important}.pill span{display:inline-block;padding:7px 13px;border:1px solid #cbd5e1;border-radius:99px;font-size:14px;cursor:pointer}.pill input:checked+span{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.pill input:focus-visible+span{outline:3px solid #f2c572}.tags .pill span{font-size:12px;padding:4px 10px}
 .acts{flex-wrap:wrap}#rvImg{width:100%;border:1px solid #e2e8f0;border-radius:8px}.acts{display:flex;justify-content:flex-end;gap:8px}#rvM .action-btn{background:#fff;color:#243047;border:1px solid #cbd5e1;box-shadow:none}#rvM .action-btn.b-add{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 @media(max-width:768px){#mainWrapper{padding-left:0}#side{transform:translateX(-100%)}#side.open{transform:none}#burger{display:block;margin:8px 8px 0;border:0;border-radius:10px;background:#101d33;color:#fff;padding:8px 10px}.pgrid{grid-template-columns:1fr}.plist{flex-direction:row;flex-wrap:wrap}}
