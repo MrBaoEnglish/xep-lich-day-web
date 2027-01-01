@@ -329,7 +329,9 @@
             .s-val { font-size: 1.15em; }
         }
     </style>
-</head>
+<style>
+body{background:#f5f6f8;color:#243047} #mainWrapper{background-image:none!important;background:#f5f6f8}.header{background:#17263c;box-shadow:none}.container{max-width:1500px;background:white!important;border:1px solid #e5e7eb;box-shadow:0 8px 32px #17263c0a;margin:20px auto;padding:24px}.top-controls,.salary-tools,#salary-board,.chart-card,.action-card{box-shadow:none}.main-actions{display:flex;flex-wrap:wrap}.action-card{flex:1;min-width:260px}.spring-banner{display:flex;align-items:center;gap:20px;padding:22px 28px;background:linear-gradient(110deg,#7e1929,#b33b38);color:#fff5dc;border-radius:14px;margin-bottom:20px;overflow:hidden}.spring-banner[hidden]{display:none}.spring-banner>span{font-size:64px;color:#f5ce80;animation:bloom 5s ease-in-out infinite}.spring-banner h2{margin:5px 0;font-size:25px}.spring-banner p{margin:0;color:#ffe6c0}.spring-banner small{letter-spacing:2px}.spring-banner button{margin-left:auto}.planner-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}.planner-toolbar strong{margin-right:auto;font-size:22px}.planner-toolbar button,.planner-toolbar select,.planner-box button,.spring-banner button{border:1px solid #dce2eb;border-radius:8px;padding:9px 14px;background:white;color:#243047;cursor:pointer;font-weight:650}.planner-box{max-width:680px}.planner-box label{display:block}.planner-box .draft-row{display:flex;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #e5e7eb}.draft-row input{width:auto!important}.table-scroll-wrap{max-height:720px;overflow:auto!important;border:1px solid #e1e6ee}.table-scroll-wrap table{min-width:850px;border-spacing:0;table-layout:fixed}.table-scroll-wrap th{position:sticky;top:0;z-index:5;background:#f8fafc;border-radius:0;padding:12px}.table-scroll-wrap th:first-child{width:64px}.timeline-axis,.timeline-day{height:1152px;padding:0!important;border-radius:0;border-right:1px solid #e5e7eb;box-sizing:border-box}.timeline-axis div{height:48px;box-sizing:border-box;text-align:right;padding:4px 8px;color:#64748b;font-size:11px}.timeline-day{background:repeating-linear-gradient(to bottom,#fff 0,#fff 47px,#e5e7eb 47px,#e5e7eb 48px)}.timeline-event{position:absolute;left:3px;right:3px;box-sizing:border-box;overflow:hidden;margin:0;box-shadow:none;border-radius:7px;font-size:12px;line-height:1.4}.timeline-event:hover{transform:none;z-index:4}.timeline-event.conflict{right:12px;opacity:.9}.timeline-event.conflict:nth-child(even){left:18px;right:3px}#plannerFab{position:fixed;bottom:22px;right:22px;z-index:1000;border:0;border-radius:12px;padding:15px 20px;background:#a52d38;color:#fff;font-weight:750;box-shadow:0 6px 24px #70202b40}body:has(#mainWrapper[style*="display:none"]) #plannerFab,body:has(#mainWrapper[style*="display: none"]) #plannerFab{display:none}@keyframes bloom{50%{transform:rotate(12deg) scale(1.08)}}@media(prefers-reduced-motion:reduce){.spring-banner>span{animation:none}}@media(max-width:768px){.container{margin:8px;padding:12px}.spring-banner{padding:14px}.spring-banner h2{font-size:18px}.spring-banner>span{font-size:36px}.table-scroll-wrap table{display:table!important}.action-card{min-width:0}}
+</style></head>
 <body>
 
 <!-- ===== AUTH SCREEN ===== -->
@@ -397,7 +399,8 @@
             </div>
         </div>
 
-        <div id="yearBar"></div>
+        <div class="spring-banner"><span>✿</span><div><small>TEACHING SCHEDULE · 2027</small><h2>Khởi đầu mới, lịch dạy mới</h2><p>Chúc thầy cô một năm mới an khang và nhiều năng lượng.</p></div><button onclick="this.closest('.spring-banner').hidden=true">Ẩn</button></div>
+<div id="yearBar"></div><div class="planner-toolbar"><strong>Lịch giảng dạy</strong><button onclick="openPlanner('copy')">Sao chép tuần</button><button onclick="openMoveYear()">Chuyển năm hàng loạt</button></div>
         <div id="view-schedule">
             <div class="tabs-wrap">
                 <div class="month-tabs" id="monthTabs"></div>
@@ -509,7 +512,7 @@
 </div>
 
 <footer id="appFooter" style="display:none">
-    <p>© 2026 TeachingSchedule.io - Education Management System</p>
+    <p>© 2027 TeachingSchedule.io - Education Management System</p>
     <p>Developed & Maintained by <a href="https://www.facebook.com/cltb2004/" target="_blank" rel="noopener">Cao Lưu Thế Bảo</a></p>
     <p>Sponsored by <a href="https://www.facebook.com/springdao.hihi" target="_blank" rel="noopener">Lê Huỳnh Xuân Đào</a></p>
     <p class="quote" id="txt-quote">"Sự chuẩn bị tốt nhất cho ngày mai là làm tốt công việc ngày hôm nay."</p>
@@ -1357,85 +1360,32 @@
 
     function renderTable() {
         document.body.classList.toggle('selection-mode', selectionMode);
-        const d = dict[lang];
-        const weeks = getWeeks(curMonth);
-        const week = weeks[curWeekIdx];
-        const weekDates = [];
-        let hHtml = `<tr><th style="width:70px">Giờ</th>`;
-        for(let i=0; i<7; i++) {
-            let date = new Date(week.start); date.setDate(week.start.getDate() + i);
-            let ds = `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}`;
-            const outside=date.getFullYear()!==curYear;
-            weekDates.push(outside?null:dateKey(date));
-            hHtml += `<th class="${outside?'outsideYear':''}">${d.days[i]}<br><small>${outside?dateKey(date):ds}</small></th>`;
-        }
-        document.getElementById('tHead').innerHTML = hHtml + `</tr>`;
-        document.getElementById('tBody').innerHTML = timeSlots.map(t => `<tr><td class="time-col">${t}</td>${weekDates.map(date => !date ? '<td class="outsideYear time-col" style="position:static;width:auto"></td>' : `<td id="cell-${date}-${t.replace(':','')}"></td>`).join('')}</tr>`).join('');
-
-        const conflictSet = getConflictSet();
-        appEvents.forEach((ev, idx) => {
-            let slotKey = findNearestSlot(ev.start);
-            let cell = document.getElementById(`cell-${ev.date}-${slotKey}`);
-            if (cell) {
-                const isOff = ev.note && ev.note.toLowerCase().includes('off');
-                const isConflict = conflictSet.has(idx);
-                let el = document.createElement('div');
-                el.className = `event ${isOff ? 'off' : ''} ${isConflict ? 'conflict' : ''}`.trim();
-                el.dataset.evIdx = idx;
-
-                if(!isConflict) {
-                    const color = getEventColor(idx);
-                    el.style.background = color.bg;
-                    el.style.borderLeftColor = isOff ? 'rgba(255,255,255,0.5)' : color.border;
-                    // Pastel màu chữ tối hơn cho dễ đọc
-                    const paletteIdx = eventColorOverride[idx] !== undefined ? eventColorOverride[idx] : (studentColorMap[ev.name] !== undefined ? studentColorMap[ev.name] : (function(){let h=0;for(let i=0;i<ev.name.length;i++)h=ev.name.charCodeAt(i)+((h<<5)-h);return Math.abs(h)%COLOR_PALETTE.length;})());
-                    if(paletteIdx >= 10) el.style.color = '#1e293b';
-                }
-
-                if(selectionMode && selectedEventIdxs.has(idx)) el.classList.add('selected');
-                el.title = selectionMode
-                    ? (lang === 'vi' ? 'Click để chọn/bỏ chọn lớp này' : 'Click to select/deselect this class')
-                    : (lang === 'vi' ? 'Click: sửa | Double-click: đổi màu | Giữ & kéo: dời lịch' : 'Click: edit | Double-click: color | Hold & drag: reschedule');
-                const checked = selectedEventIdxs.has(idx) ? 'checked' : '';
-                const selectHtml = selectionMode ? `<label class="event-select-label"><input class="event-select-box" type="checkbox" ${checked}> ${lang === 'vi' ? 'Chọn' : 'Select'}</label>` : '';
-                const deleteHtml = selectionMode ? '' : `<button class="btn-del">×</button>`;
-                const normalizedNote = String(ev.note ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-                const noteIcons = [
-                    normalizedNote.includes('online') ? '<span role="img" aria-label="Online" title="Online">💻</span>' : '',
-                    normalizedNote.includes('tối 2') ? '<span role="img" aria-label="Tối 2" title="Tối 2">🌙</span>' : ''
-                ].filter(Boolean).join(' ');
-                el.innerHTML = `${selectHtml}<b>${escapeHTML(ev.name)}</b>${noteIcons ? ' ' + noteIcons : ''}<br>${escapeHTML(ev.start)}-${escapeHTML(ev.end)}${deleteHtml}`;
-
-                if(selectionMode) {
-                    const cb = el.querySelector('.event-select-box');
-                    cb.addEventListener('click', (e) => { e.stopPropagation(); toggleEventSelection(idx, cb.checked); });
-                    el.addEventListener('click', (e) => {
-                        if(e.target.classList.contains('event-select-box')) return;
-                        toggleEventSelection(idx);
-                    });
-                    cell.appendChild(el);
-                    return;
-                }
-
-                const btnDel = el.querySelector('.btn-del');
-                if(btnDel) {
-                    btnDel.addEventListener('mousedown', (e) => e.stopPropagation());
-                    btnDel.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-                    btnDel.addEventListener('click', (e) => { e.stopPropagation(); delEv(idx); });
-                }
-
-                // Double-click = color picker
-                el.addEventListener('dblclick', (e) => {
-                    e.stopPropagation();
-                    openColorPicker(idx, e.clientX, e.clientY);
-                });
-
-                cell.appendChild(el);
-                makeDraggable(el, idx);
-            }
+        const week=getWeeks(curMonth)[curWeekIdx], conflicts=getConflictSet();
+        const dates=Array.from({length:7},(_,i)=>{let d=new Date(week.start);d.setDate(d.getDate()+i);return fullDate(d)});
+        const head=document.getElementById('tHead'), body=document.getElementById('tBody');
+        head.innerHTML='<tr><th>Giờ</th>'+dates.map((d,i)=>`<th>${dict[lang].days[i]}<br><strong>${d.slice(0,5)}</strong></th>`).join('')+'</tr>';
+        body.innerHTML='<tr><td class="timeline-axis">'+Array.from({length:24},(_,i)=>`<div>${String(i).padStart(2,'0')}:00</div>`).join('')+'</td>'+dates.map(d=>`<td class="timeline-day" data-date="${d}"></td>`).join('')+'</tr>';
+        body.querySelectorAll('.timeline-day').forEach(cell=>{
+            cell.ondragover=e=>e.preventDefault();
+            cell.ondrop=e=>{e.preventDefault();let i=Number(e.dataTransfer.getData('text/plain')),ev=appEvents[i];if(!ev||Number(cell.dataset.date.slice(6))!==curYear)return;let start=Math.max(0,Math.round((e.clientY-cell.getBoundingClientRect().top)/48*4)*15),dur=timeToVal(ev.end)-timeToVal(ev.start);if(start+dur>=1440)return;let next={...ev,date:cell.dataset.date,start:clock(start),end:clock(start+dur)};if(overlaps(next,appEvents.filter((_,j)=>j!==i)))return showToast('Trùng lịch');createUndoBackup();appEvents[i]=next;saveData();};
+            const entries=appEvents.map((ev,i)=>({ev,i})).filter(x=>inYear(x.ev)&&x.ev.date===cell.dataset.date);
+            entries.forEach(({ev,i})=>{
+                let el=document.createElement('div'), st=timeToVal(ev.start), en=timeToVal(ev.end);
+                el.className='event timeline-event'+(conflicts.has(i)?' conflict':'')+(selectedEventIdxs.has(i)?' selected':'')+(/off/i.test(ev.note)?' off':'');
+                el.style.top=(st*.8)+'px';el.style.height=((en-st)*.8)+'px';el.style.background=getEventColor(i).bg;el.style.borderLeftColor=getEventColor(i).border;el.style.color="#17263c";el.style.background=`linear-gradient(#ffffffb8,#ffffffb8),${getEventColor(i).bg}`;
+                el.innerHTML=`<b>${escapeHTML(ev.name)}</b><br>${escapeHTML(ev.start)} – ${escapeHTML(ev.end)}<br><small>${(en-st)/60}h ${escapeHTML(ev.note||'')}</small>`;
+                el.draggable=!selectionMode;el.ondragstart=e=>e.dataTransfer.setData('text/plain',String(i));
+                el.onclick=()=>selectionMode?toggleEventSelection(i):editEv(i);
+                el.oncontextmenu=e=>{e.preventDefault();openColorPicker(i,e.clientX,e.clientY)};
+                if(!selectionMode){let btn=document.createElement('button');btn.className='btn-del';btn.textContent='×';btn.onclick=e=>{e.stopPropagation();delEv(i)};el.append(btn);}
+                cell.append(el);
+            });
         });
+        const wrap=body.closest('.table-scroll-wrap');if(wrap&&!wrap.dataset.scrolled){wrap.scrollTop=6*48;wrap.dataset.scrolled='1';}
     }
-
+    function fullDate(d){return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`}
+    function clock(m){return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+    function overlaps(e,arr){return arr.some(x=>x.date===e.date&&timeToVal(x.start)<timeToVal(e.end)&&timeToVal(x.end)>timeToVal(e.start))}
     // --- DRAG & DROP ---
     const DRAG_THRESHOLD = 6;
     let isDragging = false;
@@ -2106,7 +2056,7 @@
             for(let name in grouped) {
                 grouped[name].sort((a,b) => { let dA = weekDates.indexOf(a.date); let dB = weekDates.indexOf(b.date); if(dA !== dB) return dA - dB; return timeToVal(a.start) - timeToVal(b.start); });
                 txt += `${name}:\n`;
-                grouped[name].forEach(e => { let dIdx = weekDates.indexOf(e.date); txt += `${dStr.days[dIdx]} (${e.date}) ${fmtTime(e.start)}-${fmtTime(e.end)}${e.note ? ' ('+e.note+')' : ''}\n`; });
+                grouped[name].forEach(e => { let dIdx = weekDates.indexOf(e.date); txt += `${dStr.days[dIdx]} (${e.date.slice(0,5)}) ${fmtTime(e.start)}-${fmtTime(e.end)}${e.note ? ' ('+e.note+')' : ''}\n`; });
             }
             return txt + "\n";
         };
@@ -2233,6 +2183,30 @@
         };
         reader.readAsText(file);
     }
+let plannerDraft=[], plannerSnapshot='';
+function openPlanner(mode){
+ if(!window._currentUserId)return;
+ plannerDraft=[];plannerSnapshot=JSON.stringify(appEvents);document.getElementById('plannerCommit').disabled=true;
+ document.getElementById('plannerPreview').textContent='';
+ const w=getWeeks(curMonth)[curWeekIdx], iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const names=[...new Set(appEvents.map(e=>e.name))];
+ document.getElementById('plannerFields').innerHTML=mode==='copy'?`<p>Sao chép tuần ${fullDate(w.start)} sang tuần tiếp theo, giữ nguyên giờ.</p><label>Chọn lớp <select id="copyClass"><option value="">Tất cả</option>${names.map(n=>`<option>${escapeHTML(n)}</option>`).join('')}</select></label><button onclick="previewCopy()">Xem trước</button>`:
+ `<p>Thiết lập kỳ nghỉ và giới hạn học bù. Giờ trống của học sinh cần được xác nhận.</p><label>Lớp <select id="makeClass">${names.map(n=>`<option>${escapeHTML(n)}</option>`).join('')}</select></label><label>Bắt đầu nghỉ<input type="date" id="holidayStart" value="2027-02-01"></label><label>Kết thúc nghỉ<input type="date" id="holidayEnd" value="2027-02-14"></label><label>Bắt đầu xếp bù<input type="date" id="prepStart" value="2027-01-04"></label><label>Buổi/tuần<input type="number" id="weeklyNeed" value="2" min="1" max="7"></label><label>Thời lượng (phút)<input type="number" id="makeDuration" value="120" min="15" max="480"></label><label>Tối đa buổi bù/tuần<input type="number" id="extraLimit" value="1" min="1" max="7"></label><button onclick="previewMakeup()">Đề xuất lịch</button>`;
+ openM('plannerM');
+}
+function showDraft(msg){let box=document.getElementById('plannerPreview');box.innerHTML='<p>'+escapeHTML(msg)+'</p>'+plannerDraft.map((e,i)=>`<label class="draft-row"><input type="checkbox" checked data-draft="${i}"><span>${escapeHTML(e.name)} · ${e.date} · ${e.start}–${e.end}</span></label>`).join('');document.getElementById('plannerCommit').disabled=!plannerDraft.length;}
+function previewCopy(){plannerDraft=[];let skipped=0,w=getWeeks(curMonth)[curWeekIdx], dates=getWeekDateStrings(w),name=document.getElementById('copyClass').value;for(let e of appEvents){if(!dates.includes(e.date)||(name&&name!==e.name)||/off/i.test(e.note))continue;let d=parseDDMM(e.date);d.setDate(d.getDate()+7);let next={...e,date:fullDate(d)};if(overlaps(next,[...appEvents,...plannerDraft]))skipped++;else plannerDraft.push(next);}showDraft(`${plannerDraft.length} buổi có thể sao chép; ${skipped} buổi trùng được bỏ qua.`);}
+function previewMakeup(){plannerDraft=[];let val=id=>document.getElementById(id).value, date=id=>new Date(val(id)+'T00:00:00'), hs=date('holidayStart'),he=date('holidayEnd'),ps=date('prepStart'),n=Number(val('weeklyNeed')),dur=Number(val('makeDuration')),limit=Number(val('extraLimit')),name=val('makeClass');if(!name||!(ps<hs&&hs<=he)||![n,dur,limit].every(Number.isInteger)||n<1||n>7||dur<15||dur>480||limit<1||limit>7)return showDraft('Thông tin chưa hợp lệ.');let days=Math.round((he-hs)/86400000)+1;if(days>90||hs-ps>366*86400000)return showDraft('Khoảng ngày quá dài.');let need=Math.ceil(days/7*n),counts={};for(let d=new Date(ps);d<hs&&plannerDraft.length<need;d.setDate(d.getDate()+1)){let mon=new Date(d);mon.setDate(d.getDate()-(d.getDay()+6)%7);let key=fullDate(mon);if((counts[key]||0)>=limit)continue;for(let m=8*60;m+dur<=21*60;m+=30){let e={name,date:fullDate(d),start:clock(m),end:clock(m+dur),note:'Bù Tết'};if(!overlaps(e,[...appEvents,...plannerDraft])){plannerDraft.push(e);counts[key]=(counts[key]||0)+1;break;}}}showDraft(`Đề xuất ${plannerDraft.length}/${need} buổi; còn thiếu ${need-plannerDraft.length}. Kiểm tra giờ học sinh trước khi áp dụng.`);}
+function commitPlanner(){if(JSON.stringify(appEvents)!==plannerSnapshot)return showToast('Dữ liệu đã thay đổi. Hãy mở lại trợ lý.');let chosen=[...document.querySelectorAll('[data-draft]:checked')].map(x=>plannerDraft[Number(x.dataset.draft)]);if(!chosen.length)return;createUndoBackup();appEvents.push(...chosen);saveData();closeM('plannerM');}
+
+let moveDraft=[],moveSnapshot='';
+function openMoveYear(){document.getElementById('moveFrom').innerHTML=yearOptions(curYear===2027?2026:curYear);document.getElementById('moveTo').innerHTML=yearOptions(curYear===2026?2027:curYear);document.getElementById('moveMonth').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===curMonth?'selected':''}>Tháng ${i+1}</option>`).join('');document.getElementById('moveList').textContent='';document.getElementById('moveCommit').disabled=true;openM('moveYearM');}
+function previewMoveYear(){let from=Number(document.getElementById('moveFrom').value),to=Number(document.getElementById('moveTo').value),month=Number(document.getElementById('moveMonth').value);moveSnapshot=JSON.stringify(appEvents);moveDraft=[];let skipped=0; if(from!==to)appEvents.forEach((e,i)=>{let [d,m,y]=e.date.split('/').map(Number);if(y!==from||m!==month)return;let date=normalizeDateInput(`${d}/${m}/${to}`);let next={...e,date};delete next.assumedYear;if(!date||overlaps(next,appEvents)||overlaps(next,moveDraft.map(x=>x.next))){skipped++;return;}moveDraft.push({i,next});});document.getElementById('moveList').innerHTML=`<p>${moveDraft.length} buổi có thể chuyển; ${skipped} buổi trùng hoặc ngày không hợp lệ được giữ nguyên.</p><button onclick="document.querySelectorAll('[data-move]').forEach(x=>x.checked=true)">Chọn tất cả</button> <button onclick="document.querySelectorAll('[data-move]').forEach(x=>x.checked=false)">Bỏ chọn</button>`+moveDraft.map((x,j)=>`<label class="draft-row"><input type="checkbox" checked data-move="${j}">${escapeHTML(x.next.name)} · ${x.next.date} · ${x.next.start}–${x.next.end}</label>`).join('');document.getElementById('moveCommit').disabled=!moveDraft.length;}
+function commitMoveYear(){if(JSON.stringify(appEvents)!==moveSnapshot)return showToast('Dữ liệu đã thay đổi. Xem lại danh sách.');let chosen=[...document.querySelectorAll('[data-move]:checked')].map(x=>moveDraft[Number(x.dataset.move)]);if(!chosen.length)return;createUndoBackup();chosen.forEach(x=>appEvents[x.i]=x.next);selectionMode=false;selectedEventIdxs.clear();closeM('moveYearM');saveData();showToast(`Đã chuyển ${chosen.length} buổi`, 'Hoàn tác',undoLastDelete);}
 </script>
-</body>
+<button id="plannerFab" onclick="openPlanner('makeup')">✿ Sắp xếp lịch bù</button>
+<div class="modal" id="plannerM"><div class="m-box planner-box"><div class="planner-toolbar"><h3>Trợ lý lịch dạy</h3><button onclick="closeM('plannerM')">Đóng</button></div>
+<div class="planner-toolbar"><button onclick="openPlanner('copy')">Sao chép tuần</button><button onclick="openPlanner('makeup')">Lịch bù Tết</button></div>
+<div id="plannerFields"></div><div id="plannerPreview"></div><button id="plannerCommit" class="action-btn b-add" onclick="commitPlanner()" disabled>Áp dụng lịch đã chọn</button></div></div>
+<div class="modal" id="moveYearM"><div class="m-box planner-box"><h3>Chuyển năm hàng loạt</h3><p>Giữ nguyên ngày/tháng, giờ và ghi chú. Không ghi đè lịch trùng.</p><label>Năm nguồn <select id="moveFrom"></select></label><label>Tháng <select id="moveMonth"></select></label><label>Năm đích <select id="moveTo"></select></label><button onclick="previewMoveYear()">Xem danh sách</button><div id="moveList"></div><button onclick="commitMoveYear()" id="moveCommit" disabled>Chuyển các buổi đã chọn</button> <button onclick="closeM('moveYearM')">Đóng</button></div></div></body>
 </html>
