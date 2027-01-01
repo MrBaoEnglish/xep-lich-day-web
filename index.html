@@ -2772,8 +2772,8 @@ function form(ev){
  <div data-for="assign">${area('rvTask','Bài giao thay buổi học (mỗi dòng một mục)',r.task)}<label class="fld">Hạn nộp<input id="rvDue" value="${x(r.due||'')}" placeholder="11pm 28/12"></label>${area('rvOld','Bài cũ cần nộp',r.old)}</div>
  <div data-for="ok late assign">${area('rvHw','Bài về nhà / chuẩn bị buổi sau (mỗi dòng một mục)',r.hw)}</div>
  ${area('rvNote','Ghi chú thêm',r.note)}
- <label class="fld">Báo cáo gửi đi (tự viết từ các ô đã chọn)<textarea id="rvOut" rows="8" readonly></textarea></label>
- <div class="acts"><button class="action-btn" data-a="x">Đóng</button><button class="action-btn" data-a="c">Sao chép</button><button class="action-btn b-add" data-a="s">Lưu báo cáo</button></div>`;
+ <p class="fld">Ảnh gửi Zalo (tự cập nhật theo các ô đã chọn)</p><img id="rvImg" alt="Ảnh báo cáo buổi học"><textarea id="rvOut" hidden readonly></textarea>
+ <div class="acts"><button class="action-btn" data-a="x">Đóng</button><button class="action-btn" data-a="c">Sao chép chữ</button><button class="action-btn" data-a="d">Tải ảnh</button><button class="action-btn b-add" data-a="img">Sao chép ảnh Zalo</button><button class="action-btn b-add" data-a="s">Lưu báo cáo</button></div>`;
  sync();openM('rvM');
 }
 const q=s=>[...box.querySelectorAll(s+':checked')].map(i=>i.value),v=id=>$(id).value.trim();
@@ -2786,7 +2786,7 @@ function read(){
  if(status!=='sudden')r.hw=v('rvHw');
  return r;
 }
-function text(r){
+function model(r){
  const c=[];if(r.status==='ok')c.push('On time');if(r.status==='late')c.push('Trễ '+(r.late||'?')+' phút');if(r.status==='sudden')c.push('Nghỉ đột xuất');
  if(r.status==='assign'){c.push('Hoàn thành: '+lines(r.task).join('; '));if(r.due)c.push('Deadline: '+r.due);if(r.old)c.push('Nộp bài cũ: '+lines(r.old).join('; '))}
  if(r.total)c.push(`Bài đã giao: làm ${r.done.length}/${r.total} mục (${Math.round(r.done.length/r.total*100)}%)`);
@@ -2794,11 +2794,17 @@ function text(r){
  for(const k in SK)if(r[k])c.push(`${SK[k][0]}: ${SK[k][1][r[k].lv].toLowerCase()}${r[k].tags.length?' ('+r[k].tags.join(', ')+')':''}`);
  if(r.note)c.push(r.note);
  const inc=r.status==='sudden'?'Nghỉ đột xuất':r.status==='assign'?'Giao bài tập: '+lines(r.task).join('; '):r.inclass||'';
- return `Date: ${cur.date.slice(0,5)}${r.status==='assign'?' (Off có assignment)':''}\nInclass: ${inc}\nComments:\n${c.join('\n')}${r.hw?'\nHW:\n'+r.hw:''}`;
+ return {date:cur.date.slice(0,5)+(r.status==='assign'?' (Off có assignment)':''),inclass:inc,comments:c.join('\n'),hw:r.hw||'',color:r.status==='assign'?'#c9daf8':'#d9ead3',studentComments:[]};
 }
-function sync(){const s=q('[name=st]')[0];box.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(s));$('rvOut').value=text(read())}
+const text=r=>{const m=model(r);return `Date: ${m.date}\nInclass: ${m.inclass}\nComments:\n${m.comments}${m.hw?'\nHW:\n'+m.hw:''}`};
+let shot=null,timer;
+function draw(){journalFontReady.catch(()=>{}).then(()=>{if(!cur)return;shot=journalCanvas(model(read()));$('rvImg').src=shot.toDataURL('image/png')})}
+const png=()=>journalFontReady.catch(()=>{}).then(()=>new Promise((ok,no)=>journalCanvas(model(read())).toBlob(b=>b?ok(b):no(),'image/png')));
+function sync(){const s=q('[name=st]')[0];box.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(s));$('rvOut').value=text(read());clearTimeout(timer);timer=setTimeout(draw,150)}
 box.oninput=box.onchange=sync;
 box.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='x')return closeM('rvM');
+ if(a==='img'){const fail=()=>showToast('Không chép được tự động. Nhấn giữ hoặc chuột phải vào ảnh để sao chép.');try{return navigator.clipboard.write([new ClipboardItem({'image/png':png()})]).then(()=>showToast('Đã chép ảnh. Mở Zalo rồi dán.'),fail)}catch(err){return fail()}}
+ if(a==='d')return png().then(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`bao-cao-${cur.name}-${cur.date.replaceAll('/','-')}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)});
  if(a==='c')return navigator.clipboard.writeText($('rvOut').value).then(()=>showToast('Đã sao chép'),()=>{$('rvOut').select();showToast('Hãy nhấn Ctrl+C để sao chép')});
  if(!appEvents.includes(cur))return showToast('Lịch vừa được đồng bộ. Hãy mở lại ca dạy.');
  const r=read();cur.review=r;const base=(cur.note||'').replace(/off( đột xuất| có assignment)?/ig,'').trim();
@@ -2838,7 +2844,7 @@ pv.onclick=e=>{const n=e.target.closest('[data-n]'),i=e.target.closest('[data-i]
 .trend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}.trend>b{width:80px}.trend span{border-radius:8px;padding:4px 10px;font-size:13px}.trend small{display:block;opacity:.7}.lv0{background:#fee2e2}.lv1{background:#fef3c7}.lv2{background:#dcfce7}
 #rvM .m-box{max-width:660px}#rvM fieldset{border:1px solid #e2e8f0;border-radius:10px;margin:10px 0}#rvM fieldset>input{width:80px}.fld{display:block;margin:8px 0}
 .pill{display:inline-block;margin:3px}.pill input{position:absolute;opacity:0;width:1px!important}.pill span{display:inline-block;padding:7px 13px;border:1px solid #cbd5e1;border-radius:99px;font-size:14px;cursor:pointer}.pill input:checked+span{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.pill input:focus-visible+span{outline:3px solid #f2c572}.tags .pill span{font-size:12px;padding:4px 10px}
-.acts{display:flex;justify-content:flex-end;gap:8px}#rvM .action-btn{background:#fff;color:#243047;border:1px solid #cbd5e1;box-shadow:none}#rvM .action-btn.b-add{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.acts{flex-wrap:wrap}#rvImg{width:100%;border:1px solid #e2e8f0;border-radius:8px}.acts{display:flex;justify-content:flex-end;gap:8px}#rvM .action-btn{background:#fff;color:#243047;border:1px solid #cbd5e1;box-shadow:none}#rvM .action-btn.b-add{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 @media(max-width:768px){#mainWrapper{padding-left:0}#side{transform:translateX(-100%)}#side.open{transform:none}#burger{display:block;margin:8px 8px 0;border:0;border-radius:10px;background:#101d33;color:#fff;padding:8px 10px}.pgrid{grid-template-columns:1fr}.plist{flex-direction:row;flex-wrap:wrap}}
 </style>
 </body>
