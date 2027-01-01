@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -79,6 +80,13 @@
         input[type="range"] { accent-color: var(--s); cursor: pointer; }
 
         .tabs-wrap { margin-bottom: 20px; }
+        #yearBar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+        #yearBar button,#yearBar select {border:1px solid #cbd5e1;background:white;color:#164177;border-radius:10px;padding:9px 15px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;width:auto;margin:0}
+        #yearBar button[aria-pressed=true] {background:#194fa0;color:white;border-color:#194fa0}
+        #yearBar small {flex-basis:100%;color:#744813;background:#fff6df;padding:7px 12px;border-radius:8px}
+        #editYear {padding:8px;margin:5px 10px;border-radius:8px;border:1px solid #cbd5e1}
+        .outsideYear {opacity:.5;background:#cbd5e544!important}
+
         .month-tabs { display: flex; gap: 5px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px; border-bottom: 2px solid #e2e8f0; }
         .m-tab { padding: 12px 20px; cursor: pointer; background: #f1f5f9; border-radius: 8px 8px 0 0; font-weight: 800; font-size: 0.95em; color: #64748b; border: 1px solid transparent; border-bottom: none; white-space: nowrap; transition: 0.3s; }
         .m-tab.active { background: var(--p); color: white; box-shadow: 0 -4px 10px rgba(0,0,0,0.1); }
@@ -389,6 +397,7 @@
             </div>
         </div>
 
+        <div id="yearBar"></div>
         <div id="view-schedule">
             <div class="tabs-wrap">
                 <div class="month-tabs" id="monthTabs"></div>
@@ -511,6 +520,7 @@
 
 <div class="modal" id="quickM"><div class="m-box">
     <h3 id="txt-m-quick-title">⚡ Nhập Nhanh Dữ Liệu</h3>
+    <p id="quickYear" style="font-weight:700;color:#1954a1"></p>
     <p><small id="txt-m-quick-desc">Cú pháp: Tên | T2 (30/03) 7h15-9h15 | ghi chú</small></p>
     <textarea id="qInput" rows="10" placeholder="Tony | T2 (06/04) 7h15-9h15..."></textarea>
     <div style="text-align: right; margin-top: 15px;">
@@ -524,6 +534,7 @@
     <input type="hidden" id="editIdx">
     <label id="lbl-name">Tên học viên</label><input type="text" id="mName">
     <label id="lbl-date">Ngày (DD/MM)</label><input type="text" id="mDate">
+    <label for="editYear" id="editYearLabel">Năm</label><select id="editYear"></select>
     <div style="display:flex; gap:10px; margin-top:10px;">
         <div style="flex:1;"><label id="lbl-start">Bắt đầu</label><input type="text" id="mStart" placeholder="7:15"></div>
         <div style="flex:1;"><label id="lbl-end">Kết thúc</label><input type="text" id="mEnd" placeholder="9:15"></div>
@@ -659,7 +670,7 @@
         if(!currentUser) throw new Error('No logged-in user.');
         const snap = await getDoc(doc(db, 'users', currentUser.uid));
         const cloudEvents = snap.exists() && Array.isArray(snap.data().events) ? snap.data().events : [];
-        window.appEvents = cloudEvents;
+
         writeLocalEventsBackup(cloudEvents, currentUser.uid);
         if(window._applyCloudEvents) window._applyCloudEvents(cloudEvents, { source: 'manualReload' });
         setSyncStatus('ok');
@@ -727,7 +738,7 @@
                 if(!currentUser || currentUser.uid !== user.uid || !snap.exists()) return;
                 const remoteEvents = Array.isArray(snap.data().events) ? snap.data().events : [];
                 writeLocalEventsBackup(remoteEvents, user.uid);
-                window.appEvents = remoteEvents;
+
                 if(window._applyCloudEvents) window._applyCloudEvents(remoteEvents, { source: 'snapshot' });
                 setSyncStatus('ok');
             }, (err) => {
@@ -810,6 +821,43 @@
 <script>
     window.appEvents = window.appEvents || [];
     let curMonth = new Date().getMonth() + 1;
+    let curYear = new Date().getFullYear();
+    const inYear = e => Number(e.date.split('/')[2]) === curYear;
+    function yearOptions(y){
+        const years = new Set([2026,2027,curYear,y,new Date().getFullYear(),...appEvents.map(e=>Number(e.date.split('/')[2]))]);
+        for(let i=2000;i<=2100;i++) years.add(i);
+        return [...years].sort((a,b)=>a-b).map(n=>`<option ${n===y?'selected':''}>${n}</option>`).join('');
+    }
+    function changeYear(y){
+        curYear=Number(y);
+        curWeekIdx=0;
+        selectionMode=false;
+        selectedEventIdxs.clear();
+        startApp();
+        if(document.getElementById('view-stats').style.display!=='none') updateCharts();
+    }
+    function renderYear(){
+        const vi=lang==='vi', label=vi?'Năm':'Year';
+        const count=appEvents.filter(e=>e.assumedYear).length;
+        document.getElementById('yearBar').innerHTML=`<strong>${label}</strong>
+          ${[2026,2027].map(y=>`<button onclick="changeYear(${y})" aria-pressed="${curYear===y}">${y}</button>`).join('')}
+          <select aria-label="${label}" onchange="changeYear(this.value)">${yearOptions(curYear)}</select>
+          <strong>${dict[lang].monthStr} ${curMonth}/${curYear}</strong>
+          ${count?`<small>${vi?count+' buổi cũ thiếu năm được xếp vào 2026. Mở từng buổi để chỉnh năm nếu cần.':count+' undated sessions default to 2026. Edit a session to change its year.'}</small>`:''}`;
+        setTxt('txt-btn-clear',(vi?'Xóa lịch năm ':'Clear year ')+curYear);
+        setTxt('quickYear',(vi?'Nhập ngày/tháng cho năm ':'Enter DD/MM for ')+curYear);
+        setTxt('editYearLabel',label);
+    }
+    function focusDate(value){
+        const d=parseDDMM(value);
+        if(curYear!==d.getFullYear()){selectionMode=false;selectedEventIdxs.clear();}
+        curYear=d.getFullYear();
+        curMonth=d.getMonth()+1;
+        curWeekIdx=getWeeks(curMonth).findIndex(w=>w.start<=d && d<=w.end);
+    }
+    function dateKey(d){
+        return normalizeDateInput((d.getDate())+'/'+(d.getMonth()+1),d.getFullYear());
+    }
     let curWeekIdx = 0;
     let lang = localStorage.getItem('ptb_lang') || 'vi';
     let myPieChart = null;
@@ -874,15 +922,16 @@
         }
     }
 
-    function normalizeDateInput(value) {
-        const m = String(value || '').trim().match(/^(\d{1,2})\/(\d{1,2})$/);
+    function normalizeDateInput(value, fallback=curYear) {
+        const m = String(value || '').trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
         if(!m) return null;
         const day = Number(m[1]);
         const month = Number(m[2]);
-        const year = new Date().getFullYear();
+        const year = Number(m[3] || fallback);
+        if(!Number.isInteger(year)||year<1000||year>9999)return null;
         const d = new Date(year, month - 1, day);
         if(d.getDate() !== day || d.getMonth() !== month - 1) return null;
-        return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
+        return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
     }
 
     function parseTimeInput(value) {
@@ -910,12 +959,12 @@
     function normalizeEvent(raw) {
         if(!raw || typeof raw !== 'object') return null;
         const name = String(raw.name || '').trim();
-        const date = normalizeDateInput(raw.date);
+        const date = normalizeDateInput(raw.date,raw.year || 2026);
         const start = parseTimeInput(raw.start);
         const end = parseTimeInput(raw.end);
         const note = String(raw.note || '').trim();
         if(!name || !date || !start || !end || end.minutes <= start.minutes) return null;
-        return { name, date, start: start.text, end: end.text, note };
+        return { name, date, start: start.text, end: end.text, note, ...((raw.assumedYear || (!raw.year && String(raw.date).split('/').length===2)) ? {assumedYear:true} : {}) };
     }
 
     function normalizeEvents(events) {
@@ -1161,7 +1210,8 @@
 
     window._applyCloudEvents = function(events, meta = {}) {
         const normalized = normalizeEvents(events);
-        if(sameEvents(appEvents, normalized)) return;
+        if(JSON.stringify(appEvents)===JSON.stringify(normalized) && meta.source!=='manualReload') return;
+        selectionMode=false;selectedEventIdxs.clear();
         appEvents = normalized;
         window.appEvents = appEvents;
         writeLocalEvents(appEvents);
@@ -1236,6 +1286,9 @@
 
     function startApp() {
         loadBgAndOpacity();
+        renderYear();
+        document.getElementById('output').style.display='none';
+        document.getElementById('output').textContent='';
         renderMonthTabs();
         renderWeekTabs();
         renderTable();
@@ -1244,14 +1297,14 @@
     }
 
     function getWeeks(m) {
-        let y = new Date().getFullYear();
+        let y=curYear;
         let start = new Date(y, m-1, 1);
         let day = start.getDay();
         start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
         let weeks = [];
         for(let i=0; i<6; i++) {
             let ws = new Date(start); let we = new Date(start); we.setDate(start.getDate() + 6);
-            if (ws.getMonth() + 1 > m && i > 3) break;
+        if(ws >= new Date(y,m,1)) break;
             weeks.push({ start: ws, end: we });
             start.setDate(start.getDate() + 7);
         }
@@ -1271,7 +1324,9 @@
         if(curWeekIdx >= weeks.length) curWeekIdx = 0;
         document.getElementById('weekTabs').innerHTML = weeks.map((w, i) => {
             let s = `${String(w.start.getDate()).padStart(2,'0')}/${String(w.start.getMonth()+1).padStart(2,'0')}`;
-            let e = `${String(w.end.getDate()).padStart(2,'0')}/${String(w.end.getMonth()+1).padStart(2,'0')}`;
+            let e = `${String(w.end.getDate()).padStart(2,'0')}/${String(w.end.getMonth()+1).padStart(2,'0')}`; 
+            if(w.start.getFullYear()!==curYear) s='01/01';
+            if(w.end.getFullYear()!==curYear) e='31/12';
             return `<div class="w-tab ${i === curWeekIdx ? 'active' : ''}" onclick="curWeekIdx=${i};startApp()">${d.weekStr} ${i+1} (${s}-${e})</div>`;
         }).join('');
     }
@@ -1310,11 +1365,12 @@
         for(let i=0; i<7; i++) {
             let date = new Date(week.start); date.setDate(week.start.getDate() + i);
             let ds = `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}`;
-            weekDates.push(ds);
-            hHtml += `<th>${d.days[i]}<br><small>${ds}</small></th>`;
+            const outside=date.getFullYear()!==curYear;
+            weekDates.push(outside?null:dateKey(date));
+            hHtml += `<th class="${outside?'outsideYear':''}">${d.days[i]}<br><small>${outside?dateKey(date):ds}</small></th>`;
         }
         document.getElementById('tHead').innerHTML = hHtml + `</tr>`;
-        document.getElementById('tBody').innerHTML = timeSlots.map(t => `<tr><td class="time-col">${t}</td>${weekDates.map(date => `<td id="cell-${date}-${t.replace(':','')}"></td>`).join('')}</tr>`).join('');
+        document.getElementById('tBody').innerHTML = timeSlots.map(t => `<tr><td class="time-col">${t}</td>${weekDates.map(date => !date ? '<td class="outsideYear time-col" style="position:static;width:auto"></td>' : `<td id="cell-${date}-${t.replace(':','')}"></td>`).join('')}</tr>`).join('');
 
         const conflictSet = getConflictSet();
         appEvents.forEach((ev, idx) => {
@@ -1498,7 +1554,7 @@
         const targetCell = target ? target.closest('#tBody td:not(.time-col)') : null;
         if(!targetCell || dragEvIdx === null) { dragEvIdx = null; return; }
         const cellId = targetCell.id;
-        const match = cellId.match(/^cell-(\d{2}\/\d{2})-(\d+)$/);
+        const match = cellId.match(/^cell-(\d{2}\/\d{2}\/\d{4})-(\d+)$/);
         if(!match) { dragEvIdx = null; return; }
         const newDate = match[1];
         const slotRaw = match[2];
@@ -1554,6 +1610,8 @@
         document.getElementById('editIdx').value = "";
         document.getElementById('mName').value = "";
         document.getElementById('mDate').value = "";
+        document.getElementById('editYear').innerHTML=yearOptions(curYear);
+        setTxt("editYearLabel",lang==="vi"?"Năm":"Year");
         document.getElementById('mStart').value = "";
         document.getElementById('mEnd').value = "";
         document.getElementById('mNote').value = "";
@@ -1592,8 +1650,8 @@
             }
         }
 
-        const dateM = schedule.match(/(\d{1,2})\/(\d{1,2})/);
-        const date = dateM ? normalizeDateInput(`${dateM[1]}/${dateM[2]}`) : null;
+        const dateM = schedule.match(/(?:^|[^\d\/])(\d{1,2}\/\d{1,2}(?:\/\d{4})?)(?![\d\/])/);
+        const date = dateM ? normalizeDateInput(dateM[1]) : null;
         const range = parseTimeRange(schedule);
         if(!name || !date || !range) return { invalid: true, raw };
 
@@ -1637,6 +1695,7 @@
         }
 
         appEvents.push(...newEvents);
+        focusDate(newEvents[0].date);
         saveData();
 
         if(invalidLines.length) {
@@ -1655,7 +1714,7 @@
     function saveOne() {
         const idx = document.getElementById('editIdx').value;
         const name = document.getElementById('mName').value.trim();
-        const date = normalizeDateInput(document.getElementById('mDate').value);
+        const date = normalizeDateInput(document.getElementById('mDate').value,document.getElementById('editYear').value);
         const start = parseTimeInput(document.getElementById('mStart').value);
         const end = parseTimeInput(document.getElementById('mEnd').value);
         const note = document.getElementById('mNote').value.trim();
@@ -1667,6 +1726,7 @@
 
         const ev = { name, date, start: start.text, end: end.text, note };
         if(idx !== '') appEvents[Number(idx)] = ev; else appEvents.push(ev);
+        focusDate(date);
         saveData();
         closeM('addM');
         showToast(lang === 'vi' ? '✅ Đã lưu lớp học.' : '✅ Class saved.');
@@ -1676,7 +1736,9 @@
         const e = appEvents[i];
         document.getElementById('editIdx').value = i;
         document.getElementById('mName').value = e.name;
-        document.getElementById('mDate').value = e.date;
+        document.getElementById('mDate').value = e.date.slice(0,5);
+        document.getElementById('editYear').innerHTML=yearOptions(Number(e.date.slice(6)));
+        if(e.assumedYear) setTxt("editYearLabel",lang==="vi"?"Năm tạm gán":"Assumed year");
         document.getElementById('mStart').value = e.start;
         document.getElementById('mEnd').value = e.end;
         document.getElementById('mNote').value = e.note;
@@ -1685,9 +1747,10 @@
 
     // ===== SAFE DELETION LOGIC =====
     function formatWeekRange(week) {
-        const s = `${String(week.start.getDate()).padStart(2,'0')}/${String(week.start.getMonth()+1).padStart(2,'0')}`;
-        const e = `${String(week.end.getDate()).padStart(2,'0')}/${String(week.end.getMonth()+1).padStart(2,'0')}`;
-        return `${s} - ${e}`;
+        const dates=getWeekDateStrings(week);
+        return dates[0]+' – '+dates[dates.length-1];
+
+
     }
 
     function getWeekDateStrings(week) {
@@ -1695,7 +1758,7 @@
         for(let i=0; i<7; i++) {
             const d = new Date(week.start);
             d.setDate(week.start.getDate() + i);
-            dates.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`);
+            if(d.getFullYear()===curYear) dates.push(dateKey(d));
         }
         return dates;
     }
@@ -1703,8 +1766,8 @@
     function parseDDMM(value) {
         const date = normalizeDateInput(value);
         if(!date) return null;
-        const [day, month] = date.split('/').map(Number);
-        const year = new Date().getFullYear();
+        const [day, month, year] = date.split('/').map(Number);
+
         const d = new Date(year, month - 1, day);
         d.setHours(0,0,0,0);
         return d;
@@ -1718,11 +1781,11 @@
     }
 
     function getIndicesByMonth(month) {
-        return appEvents.map((e, i) => getEventMonth(e) === month ? i : -1).filter(i => i !== -1);
+        return appEvents.map((e, i) => inYear(e) && getEventMonth(e) === month ? i : -1).filter(i => i !== -1);
     }
 
     function getIndicesByStudent(name) {
-        return appEvents.map((e, i) => e.name === name ? i : -1).filter(i => i !== -1);
+        return appEvents.map((e, i) => inYear(e) && e.name === name ? i : -1).filter(i => i !== -1);
     }
 
     function getIndicesByDateRange(startValue, endValue) {
@@ -1731,7 +1794,7 @@
         if(start > end) [start, end] = [end, start];
         return appEvents.map((e, i) => {
             const d = eventDateObj(e);
-            return d && d >= start && d <= end ? i : -1;
+            return inYear(e) && d && d >= start && d <= end ? i : -1;
         }).filter(i => i !== -1);
     }
 
@@ -1741,11 +1804,11 @@
 
     function createUndoBackup() {
         const payload = { events: JSON.parse(JSON.stringify(appEvents)), savedAt: new Date().toISOString() };
-        localStorage.setItem('ts_undo_backup', JSON.stringify(payload));
+        localStorage.setItem('ts_undo_backup_'+getLocalDataKey(), JSON.stringify(payload));
     }
 
     function undoLastDelete() {
-        const raw = localStorage.getItem('ts_undo_backup');
+        const raw = localStorage.getItem('ts_undo_backup_'+getLocalDataKey());
         if(!raw) return;
         try {
             const payload = JSON.parse(raw);
@@ -1832,7 +1895,7 @@
     function openDeleteCurrentMonth() {
         const indices = getIndicesByMonth(curMonth);
         if(indices.length === 0) return showToast(dict[lang].no_items);
-        const meta = `${dict[lang].monthStr} ${String(curMonth).padStart(2,'0')}`;
+        const meta = `${dict[lang].monthStr} ${String(curMonth).padStart(2,'0')} · ${curYear}`;
         openConfirmModal({
             title: dict[lang].confirm_delete_title,
             description: dict[lang].confirm_delete_desc,
@@ -1863,7 +1926,7 @@
         const indices = getIndicesByDateRange(start, end);
         if(indices === null) return showToast(dict[lang].date_range_invalid);
         if(indices.length === 0) return showToast(dict[lang].no_items);
-        const meta = `${start} - ${end}`;
+        const meta = `${start} - ${end} · ${curYear}`;
         openConfirmModal({
             title: dict[lang].confirm_delete_title,
             description: dict[lang].confirm_delete_desc,
@@ -1918,15 +1981,16 @@
     }
 
     function clearAll() {
-        const count = appEvents.length;
+        const indices=appEvents.map((e,i)=>inYear(e)?i:-1).filter(i=>i>=0);
+        const count=indices.length;
         if(count === 0) return showToast(dict[lang].no_items);
         openConfirmModal({
-            title: dict[lang].confirm_delete_all_title,
-            description: dict[lang].confirm_delete_all_desc,
+            title: (lang==='vi'?'Xóa lịch năm ':'Clear year ')+curYear,
+            description: lang==='vi'?'Chỉ xóa các buổi trong năm đã chọn.':'Only sessions in this year will be deleted.',
             count,
-            meta: dict[lang].delete_all_filter,
+            meta: String(curYear),
             requirePhrase: true,
-            onConfirm: () => deleteByIndices(appEvents.map((_, i) => i), dict[lang].delete_all_filter)
+            onConfirm: () => deleteByIndices(indices, dict[lang].delete_all_filter)
         });
     }
 
@@ -1942,7 +2006,7 @@
         const select = document.getElementById('delStudentSelect');
         if(select) {
             const current = select.value;
-            const names = [...new Set(appEvents.map(e => e.name).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+            const names = [...new Set(appEvents.filter(inYear).map(e => e.name).filter(Boolean))].sort((a,b) => a.localeCompare(b));
             select.innerHTML = `<option value="">${escapeHTML(d.all_students)}</option>` + names.map(n => `<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('');
             if(names.includes(current)) select.value = current;
         }
@@ -2008,7 +2072,7 @@
     function calcSalary() {
         const BASE = 4220000, BASE_H = 216, OT_R = 40000, OFF_R = 30000;
         let mins = 0, off = 0;
-        appEvents.filter(e => getEventMonth(e) === curMonth).forEach(e => {
+        appEvents.filter(e => inYear(e) && getEventMonth(e) === curMonth).forEach(e => {
             if(e.note && e.note.toLowerCase().includes('off')) off++;
             else {
                 const duration = timeToVal(e.end) - timeToVal(e.start);
@@ -2032,9 +2096,9 @@
             let weekDates = [];
             for(let i=0; i<7; i++) {
                 let d = new Date(w.start); d.setDate(w.start.getDate() + i);
-                weekDates.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`);
+                weekDates.push(dateKey(d));
             }
-            let weekEvs = appEvents.filter(e => weekDates.includes(e.date));
+            let weekEvs = appEvents.filter(e => inYear(e) && weekDates.includes(e.date));
             if(weekEvs.length === 0) return "";
             let txt = `${lang==='vi'?'Lịch':'Schedule'} ${label}:\n`;
             let grouped = {};
@@ -2059,7 +2123,7 @@
             return;
         }
         let studentHours = {};
-        appEvents.filter(e => getEventMonth(e) === curMonth && !(e.note && e.note.toLowerCase().includes('off'))).forEach(e => {
+        appEvents.filter(e => inYear(e) && getEventMonth(e) === curMonth && !(e.note && e.note.toLowerCase().includes('off'))).forEach(e => {
             let duration = timeToVal(e.end) - timeToVal(e.start);
             if(!Number.isFinite(duration) || duration <= 0) return;
             let h = duration / 60;
@@ -2077,10 +2141,11 @@
         let monthlyHours = Array(6).fill(0);
         let monthLabels = [];
         for(let i=5; i>=0; i--) {
-            let m = curMonth - i; if(m <= 0) m += 12;
-            monthLabels.push(`${dict[lang].monthStr} ${m}`);
+            const period=new Date(curYear,curMonth-i-1,1);
+            const m=period.getMonth()+1;
+            monthLabels.push(`${dict[lang].monthStr} ${m}/${period.getFullYear()}`);
             let mHours = 0;
-            appEvents.filter(e => getEventMonth(e) === m && !(e.note && e.note.toLowerCase().includes('off'))).forEach(e => {
+            appEvents.filter(e => Number(e.date.slice(6))===period.getFullYear() && getEventMonth(e) === m && !(e.note && e.note.toLowerCase().includes('off'))).forEach(e => {
                 const duration = timeToVal(e.end) - timeToVal(e.start);
                 if(Number.isFinite(duration) && duration > 0) mHours += duration / 60;
             });
@@ -2130,14 +2195,14 @@
     function exportBackup() {
         const payload = {
             app: 'TeachingSchedule.io',
-            version: 'fixed-debugged-account-sync-2026-07-01',
+            version: 'year-aware-v2',
             exportedAt: new Date().toISOString(),
             events: normalizeEvents(appEvents)
         };
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
         const a = document.createElement('a');
         a.setAttribute("href", dataStr);
-        a.setAttribute("download", `TeachingSchedule_Backup_T${curMonth}_${new Date().toISOString().slice(0,10)}.json`);
+        a.setAttribute("download", `TeachingSchedule_Backup_AllYears_${new Date().toISOString().slice(0,10)}.json`);
         a.click();
     }
     function importBackup(event) {
@@ -2153,7 +2218,7 @@
                     alert(lang === 'vi' ? 'File không có dữ liệu lịch hợp lệ.' : 'This file has no valid schedule data.');
                     return;
                 }
-                if(confirm(lang==='vi'?"Ghi đè dữ liệu hiện tại bằng file Backup?":"Overwrite current data with Backup?")) {
+                if(confirm(lang==='vi'?"Ghi đè lịch của TẤT CẢ các năm bằng file Backup?":"Overwrite ALL years with Backup?")) {
                     createUndoBackup();
                     appEvents = normalized;
                     saveData();
