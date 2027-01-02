@@ -2273,7 +2273,7 @@ function commitMoveYear(){if(JSON.stringify(appEvents)!==moveSnapshot)return sho
         <div class="journal-meta">
           <label>Ngày dạy<input type="date" id="jDate" onchange="journalNew()"></label>
           <label>Giờ bắt đầu<input type="time" id="jTime" onchange="journalNew()"></label>
-          <label>Màu<input type="color" id="jColor" value="#d9ead3" oninput="journalPreview()"></label>
+          <label>Màu<input type="color" id="jColor" value="#d9ead3" oninput="journalPreview()" onchange="journalColorChanged()"></label>
         </div>
         <div id="jPrevious" style="white-space:pre-wrap;background:#f1f5f9;padding:10px;border-radius:8px;margin-bottom:10px"></div>
         <label>Nội dung trên lớp<textarea id="jIn" oninput="journalPreview()"></textarea></label>
@@ -2290,11 +2290,13 @@ function commitMoveYear(){if(JSON.stringify(appEvents)!==moveSnapshot)return sho
         <div class="journal-actions"><button class="journal-primary" id="jCopyBtn" onclick="journalCopy()" disabled>Sao chép ảnh</button><button id="jSaveBtn" onclick="journalSave()" disabled>Lưu báo cáo</button><button onclick="journalReuse()">Lấy nội dung buổi trước</button></div>
         <div id="jCopyStatus" role="status">Sao chép ảnh rồi dán vào nhóm Zalo.</div>
         <div id="jClipboardFallback" hidden><p style="margin:0 0 8px;font-size:.88rem">Nhấn giữ ảnh hoặc bấm chuột phải và chọn Sao chép hình ảnh, nếu trình duyệt hỗ trợ.</p><img id="jClipboardImage" alt="Ảnh báo cáo giảng dạy"></div>
+        <div class="journal-actions"><button class="journal-primary" onclick="openWeeklyJournalReport()">📊 Tạo báo cáo cuối tuần</button></div>
         <h4>Lịch sử báo cáo</h4><div class="journal-history" id="jHistory"></div>
       </section>
     </div>
   </div>
 </div>
+<div class="modal" id="weeklyJournalM"><div class="m-box" style="max-width:1000px;width:96%;max-height:92vh;overflow:auto"><div class="journal-actions"><h3 style="flex:1;margin:0">Báo cáo cuối tuần · Cả lớp</h3><button onclick="closeM('weeklyJournalM')">Đóng</button></div><div class="journal-meta" style="grid-template-columns:1fr 1fr"><label>Lớp<select id="jwClass"></select></label><label>Tuần bắt đầu (Thứ Hai)<input type="date" id="jwStart"></label></div><p style="color:#64748b;font-size:.9em">Báo cáo tổng hợp nhật ký giảng dạy và toàn bộ đánh giá cuối buổi trong tuần (Thứ Hai–Chủ Nhật).</p><div id="jwStatus" role="status"></div><div id="jwPreview" style="overflow:auto;background:#fff;padding:12px;border:1px solid #cbd5e1;border-radius:8px;color:#111"></div><div class="journal-actions"><button class="journal-primary" onclick="copyWeeklyJournalReport()">Sao chép ảnh báo cáo</button><button onclick="downloadWeeklyJournalReport()">Tải ảnh PNG</button></div><div id="jwCopyStatus" role="status"></div></div></div>
 <div class="modal" id="hostsM"><div class="m-box"><h3>Lớp phụ trách</h3><p>Chỉ chọn lớp đang phụ trách để xếp lịch bù. Các lớp khác vẫn được tính khi kiểm tra trùng giờ.</p><div id="hostList"></div><button onclick="saveHosts()">Lưu danh sách</button> <button onclick="closeM('hostsM')">Đóng</button></div></div>
 <script>
 const J=id=>document.getElementById(id);let jData={},jUid=null,jLoaded=false,jPrevious=null,jEditing=null;const jKey=(n)=>'c_'+Array.from(new TextEncoder().encode(n)).map(x=>x.toString(16).padStart(2,'0')).join('');const jISO=d=>d.split('/').reverse().join('-');const jToday=()=>jISO(fullDate(new Date()));const jStatus=t=>J('journalStatus').textContent=t;
@@ -2324,7 +2326,15 @@ function journalStudents(name=J('jClass').value){
   return parts.length>1?parts:[];
 }
 function journalDateLabel(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);return m?m[3]+'/'+m[2]:''}
-function journalClassChanged(){let c=journalClass();J('jColor').value=c.color||'#d9ead3';journalNew()}
+function journalClassChanged(){let c=journalClass(),saved='';try{saved=localStorage.getItem('journal_color_'+jUid+'_'+jKey(J('jClass').value))||''}catch(e){}J('jColor').value=c.color||saved||'#d9ead3';journalNew()}
+async function journalColorChanged(){
+  if(!journalReady())return;
+  const name=J('jClass').value,k=jKey(name),color=J('jColor').value,uid=jUid;
+  const c=jData[k]||{name,reports:{}};jData[k]={...c,color};
+  try{localStorage.setItem('journal_color_'+uid+'_'+k,color)}catch(e){}
+  try{await window._journalWrite(k,{name,color,reports:c.reports||{}});if(uid===jUid&&uid===window._currentUserId)jStatus('Đã lưu màu riêng cho lớp '+name+'.')}
+  catch(e){if(uid===jUid)jStatus('Màu đã lưu trên thiết bị; sẽ đồng bộ khi lưu báo cáo.')}
+}
 function journalFill(report){
   const r=report||{},names=journalStudents(),split=names.length>0;
   J('jIn').value=r.inclass||'';J('jComments').value=r.comments||'';J('jHW').value=r.hw||'';J('jNext').value=r.next||'';
@@ -2395,6 +2405,71 @@ async function journalSave(){
     let c=jData[k]||{name,reports:{}};jData[k]={...c,color,reports:{...c.reports,[id]:r}};journalHistory();jStatus('Đã lưu trên Firebase.')
   }catch(e){jStatus('Lưu thất bại. Nội dung vẫn còn trên màn hình; hãy thử lại.')}
 }
+function weeklyMondayISO(value){const d=new Date(value+'T00:00:00');if(Number.isNaN(d.getTime()))return '';d.setDate(d.getDate()-(d.getDay()+6)%7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function weeklyISODate(iso){const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d)}
+function weeklyReviewText(r){
+  if(!r)return 'Chưa có đánh giá cuối buổi.';
+  const status={ok:'Đúng giờ',late:'Đi trễ',sudden:'Nghỉ đột xuất',assign:'Giao bài thay buổi học'};
+  const out=[status[r.status]||'Đánh giá cuối buổi'];
+  if(r.late)out.push('Trễ '+r.late+' phút');
+  if(r.inclass)out.push('Nội dung: '+r.inclass);
+  if(r.total)out.push('Bài đã giao hoàn thành: '+(r.done||[]).length+'/'+r.total);
+  if(r.beh?.length)out.push('Thái độ: '+r.beh.join(', '));
+  if(r.listen)out.push('Nghe: '+r.listen[0]+'/'+r.listen[1]);
+  if(r.listenOther)out.push('Nhận xét nghe: '+r.listenOther);
+  const skillNames={speak:'Nói',read:'Đọc',write:'Viết',grammar:'Ngữ pháp',vocab:'Từ vựng'};
+  Object.entries(r).forEach(([k,v])=>{if(!v||!['object'].includes(typeof v)||Array.isArray(v)||!('lv'in v||'tags'in v||'other'in v))return;const label=skillNames[k]||k;const bits=[];if(v.lv!==undefined)bits.push('mức '+(Number(v.lv)+1));if(v.tags?.length)bits.push(v.tags.join(', '));if(v.other)bits.push(v.other);if(bits.length)out.push(label+': '+bits.join(' · '));});
+  if(r.task)out.push('Bài giao: '+r.task);if(r.due)out.push('Hạn nộp: '+r.due);if(r.old)out.push('Bài cũ: '+r.old);if(r.hw)out.push('Bài về nhà: '+r.hw);if(r.note)out.push('Ghi chú: '+r.note);
+  return out.join('\n');
+}
+function openWeeklyJournalReport(){
+  if(!journalReady())return jStatus('Hãy chọn lớp và chờ tải nhật ký trước khi tạo báo cáo tuần.');
+  const name=J('jClass').value;J('jwClass').replaceChildren(...[...J('jClass').options].map(o=>new Option(o.text,o.value)));J('jwClass').value=name;
+  J('jwStart').value=weeklyMondayISO(J('jDate').value||jToday());J('jwStatus').textContent='';openM('weeklyJournalM');renderWeeklyJournalReport();
+}
+function weeklyReportRows(){
+  const name=J('jwClass').value,start=weeklyMondayISO(J('jwStart').value);if(!name||!start)return [];
+  const from=weeklyISODate(start),to=new Date(from);to.setDate(to.getDate()+7);
+  const inRange=iso=>{const d=weeklyISODate(iso);return d>=from&&d<to};
+  const c=jData[jKey(name)]||{reports:{}};const rows=[];
+  Object.entries(c.reports||{}).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([key,r])=>{
+    const iso=key.slice(0,10);if(!inRange(iso))return;
+    const date=journalDateLabel(iso),people=(r.studentComments||[]).filter(x=>x.text?.trim());
+    rows.push({date,kind:'Nhật ký giảng dạy',detail:[r.inclass&&'Nội dung: '+r.inclass,...people.map(x=>x.name+': '+x.text),r.comments&&'Nhận xét chung: '+r.comments,r.hw&&'Bài tập về nhà: '+r.hw].filter(Boolean).join('\n')||'Chưa nhập nội dung.'});
+  });
+  appEvents.filter(e=>e.name===name&&inRange(jISO(e.date))&&e.review).sort((a,b)=>a.date.split('/').reverse().join('').localeCompare(b.date.split('/').reverse().join(''))||a.start.localeCompare(b.start)).forEach(e=>{
+    rows.push({date:e.date.slice(0,5),kind:'Đánh giá cuối buổi · '+e.start,detail:weeklyReviewText(e.review)});
+  });
+  rows.sort((a,b)=>a.date.split('/').reverse().join('').localeCompare(b.date.split('/').reverse().join(''))||a.kind.localeCompare(b.kind));
+  return rows;
+}
+function renderWeeklyJournalReport(){
+  if(!J('jwStart').value)return;J('jwStart').value=weeklyMondayISO(J('jwStart').value);
+  const name=J('jwClass').value,start=J('jwStart').value,from=weeklyISODate(start),to=new Date(from);to.setDate(to.getDate()+6);
+  const fmt=d=>`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  const rows=weeklyReportRows(),color=(jData[jKey(name)]||{}).color||(()=>{try{return localStorage.getItem('journal_color_'+jUid+'_'+jKey(name))}catch(e){return ''}})()||'#d9ead3';
+  const wrap=document.createElement('div');wrap.style.cssText='font-family:Arial,sans-serif;color:#111;min-width:0';
+  const h=document.createElement('h2');h.textContent='BÁO CÁO GIẢNG DẠY CUỐI TUẦN';h.style.cssText='text-align:center;margin:4px 0 8px;font-size:20px';
+  const sub=document.createElement('p');sub.textContent=`Lớp: ${name} · Tuần ${fmt(from)} – ${fmt(to)}`;sub.style.cssText='text-align:center;margin:0 0 12px;font-weight:700';wrap.append(h,sub);
+  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px';
+  const head=document.createElement('tr');['Ngày','Hoạt động / đánh giá','Nội dung tổng hợp'].forEach((t,i)=>{const th=document.createElement('th');th.textContent=t;th.style.cssText=`border:1px solid #222;padding:8px;background:${color};text-align:left;${i===0?'width:15%':i===1?'width:25%':'width:60%'}`;head.append(th)});table.append(head);
+  if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='Chưa có nhật ký hoặc đánh giá cuối buổi trong tuần này.';td.style.cssText='border:1px solid #222;padding:12px';tr.append(td);table.append(tr)}
+  rows.forEach(r=>{const tr=document.createElement('tr');[r.date,r.kind,r.detail].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;td.style.cssText='border:1px solid #222;padding:8px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere';if(i===0){td.style.background=color;td.style.fontWeight='700'}tr.append(td)});table.append(tr)});
+  wrap.append(table);J('jwPreview').replaceChildren(wrap);J('jwPreview').dataset.color=color;J('jwPreview').dataset.title=`Bao-cao-tuan-${name}-${start}`;
+  J('jwStatus').textContent=`Đã tổng hợp ${rows.length} mục (${rows.filter(r=>r.kind==='Nhật ký giảng dạy').length} nhật ký, ${rows.filter(r=>r.kind.startsWith('Đánh giá')).length} đánh giá cuối buổi).`;
+}
+function weeklyReportCanvas(){
+  const rows=weeklyReportRows(),name=J('jwClass').value,start=J('jwStart').value,from=weeklyISODate(start),to=new Date(from);to.setDate(to.getDate()+6);const color=J('jwPreview').dataset.color||'#d9ead3';
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=1400,pad=34;ctx.font='24px Arial';
+  const wrap=(txt,max)=>{let out=[];String(txt||'').split('\n').forEach(line=>{let words=line.split(/\s+/),cur='';words.forEach(word=>{let next=cur?cur+' '+word:word;if(ctx.measureText(next).width>max&&cur){out.push(cur);cur=word}else cur=next});out.push(cur)});return out.length?out:['']};
+  const prepared=rows.length?rows.map(r=>[wrap(r.date,150),wrap(r.kind,270),wrap(r.detail,820)]):[[wrap('—',150),wrap('Chưa có dữ liệu',270),wrap('Chưa có nhật ký hoặc đánh giá cuối buổi trong tuần này.',820)]];let height=150;prepared.forEach(c=>height+=Math.max(...c.map(x=>x.length))*30+24);height=Math.max(height,260);canvas.width=w;canvas.height=height;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,height);ctx.fillStyle='#111';ctx.textAlign='center';ctx.font='bold 34px Arial';ctx.fillText('BÁO CÁO GIẢNG DẠY CUỐI TUẦN',w/2,48);ctx.font='bold 22px Arial';const fmt=d=>`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;ctx.fillText(`Lớp: ${name} · Tuần ${fmt(from)} – ${fmt(to)}`,w/2,86);
+  const xs=[pad,pad+190,pad+500,w-pad],top=112;ctx.fillStyle=color;ctx.fillRect(xs[0],top,w-2*pad,48);ctx.strokeStyle='#222';ctx.lineWidth=2;ctx.strokeRect(xs[0],top,w-2*pad,48);ctx.textAlign='left';ctx.font='bold 20px Arial';['Ngày','Hoạt động / đánh giá','Nội dung tổng hợp'].forEach((t,i)=>ctx.fillText(t,xs[i]+10,top+31));let y=top+48;
+  prepared.forEach(c=>{const lines=Math.max(...c.map(x=>x.length)),rh=lines*30+20;ctx.strokeRect(xs[0],y,w-2*pad,rh);ctx.beginPath();ctx.moveTo(xs[1],y);ctx.lineTo(xs[1],y+rh);ctx.moveTo(xs[2],y);ctx.lineTo(xs[2],y+rh);ctx.stroke();ctx.font='18px Arial';ctx.textAlign='left';c.forEach((arr,i)=>{if(i===0){ctx.fillStyle=color;ctx.fillRect(xs[0]+1,y+1,xs[1]-xs[0]-2,rh-2)}ctx.fillStyle='#111';arr.forEach((line,j)=>ctx.fillText(line,xs[i]+10,y+30+j*30, (xs[i+1]-xs[i])-20))});y+=rh});return canvas;
+}
+async function copyWeeklyJournalReport(){try{const canvas=weeklyReportCanvas();const blob=await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('Không tạo được ảnh')),'image/png'));if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('Clipboard không hỗ trợ');await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);J('jwCopyStatus').textContent='Đã sao chép ảnh báo cáo. Có thể dán vào Zalo.'}catch(e){J('jwCopyStatus').textContent='Trình duyệt chưa hỗ trợ sao chép ảnh; hãy dùng Tải ảnh PNG.'}}
+function downloadWeeklyJournalReport(){const c=weeklyReportCanvas(),a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=(J('jwPreview').dataset.title||'bao-cao-tuan')+'.png';a.click()}
+J('jwClass').addEventListener('change',renderWeeklyJournalReport);J('jwStart').addEventListener('change',renderWeeklyJournalReport);
+
 // The image is rendered locally using the same table model as the preview.
 function journalCanvas(m){
   const w=1000,left=215,pad=9,fontSize=25,lh=30,scale=2;
