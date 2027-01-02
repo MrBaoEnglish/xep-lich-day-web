@@ -2823,5 +2823,58 @@ pv.onclick=e=>{const n=e.target.closest('[data-n]'),s=e.target.closest('[data-s]
 .prev{background:#f1f5f9;border-radius:8px;padding:10px;margin:8px 0;font-size:14px}.prev div{white-space:pre-wrap;overflow-wrap:anywhere}.prev .action-btn{margin-top:8px}.warn{color:#991b1b}#rvM [hidden]{display:none!important}#pickM .m-box{max-width:560px}#pickM select{width:100%;padding:9px;margin-top:4px;border:1px solid #cbd5e1;border-radius:8px}
 @media(max-width:768px){#mainWrapper{padding-left:0}#side{transform:translateX(-100%)}#side.open{transform:none}#burger{display:block;margin:8px 8px 0;border:0;border-radius:10px;background:#101d33;color:#fff;padding:8px 10px}.pgrid{grid-template-columns:1fr}.plist{flex-direction:row;flex-wrap:wrap}}
 </style>
+
+<style>
+#reviewM .m-box{max-width:640px}
+.rv-sum{background:#f1f5f9;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.92em}
+.rv-warn{background:#fef3c7;color:#78350f;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.9em}
+.rv-class{border:1px solid #cbd5e1;border-radius:10px;margin:10px 0;overflow:hidden}
+.rv-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;padding:8px 12px;font-weight:800}
+.rv-ok{color:#047857}
+.rv-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #e5e7eb}
+.rv-row input{width:auto!important;margin:0!important}
+.rv-dow{min-width:34px;font-weight:800;color:#1e3a8a}
+.rv-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+</style>
+<div class="modal" id="reviewM"><div class="m-box"><h3>Xem lại lịch bù trước khi áp dụng</h3>
+<div id="reviewBody"></div>
+<div class="rv-actions"><button onclick="closeM('reviewM')">Quay lại chỉnh</button><button id="reviewOk" class="action-btn b-add" onclick="confirmReview()">Xác nhận áp dụng</button></div></div></div>
+<script>
+(function(){
+const DOW=['CN','T2','T3','T4','T5','T6','T7'];
+const toDate=e=>{const [d,m,y]=e.date.split('/').map(Number);return new Date(y,m-1,d)};
+window.openReview=function(msg,selected){
+  if(!plannerDraft||!plannerDraft.length){showToast('Chưa có lịch nào để xem lại.');return;}
+  const groups={};
+  plannerDraft.forEach((e,i)=>{(groups[e.name]=groups[e.name]||[]).push({e,i})});
+  const html=Object.keys(groups).map(name=>{
+    const rows=groups[name].sort((a,b)=>toDate(a.e)-toDate(b.e)||a.e.start.localeCompare(b.e.start));
+    return `<div class="rv-class"><div class="rv-head"><span>${escapeHTML(name)}</span><span class="rv-ok">${rows.length} buổi bù</span></div>`+
+      rows.map(({e,i})=>`<label class="rv-row"><input type="checkbox" ${selected.has(i)?'checked':''} data-rv="${i}"><span class="rv-dow">${DOW[toDate(e).getDay()]}</span><span>${e.date} · ${e.start}–${e.end}</span></label>`).join('')+`</div>`;
+  }).join('');
+  document.getElementById('reviewBody').innerHTML=
+    `<div class="rv-sum">${plannerDraft.length} buổi, ${Object.keys(groups).length} lớp. Bỏ tích buổi nào bạn không muốn áp dụng.</div>`+
+    (msg&&/thiếu/i.test(msg)?`<div class="rv-warn">${escapeHTML(msg)}</div>`:'')+html;
+  openM('reviewM');
+};
+window.confirmReview=function(){
+  const on=new Set([...document.querySelectorAll('[data-rv]:checked')].map(x=>x.dataset.rv));
+  if(!on.size){showToast('Bạn chưa chọn buổi nào.');return;}
+  document.querySelectorAll('[data-draft]').forEach(x=>{x.checked=on.has(x.dataset.draft)});
+  closeM('reviewM');
+  commitPlanner();
+};
+const btn=document.getElementById('plannerCommit');
+if(btn){
+  btn.textContent='Xem lại rồi áp dụng';
+  btn.onclick=function(){
+    const sel=new Set([...document.querySelectorAll('[data-draft]:checked')].map(x=>+x.dataset.draft));
+    if(!sel.size)return;
+    openReview(document.querySelector('#plannerPreview p')?.textContent||'',sel);
+  };
+}
+})();
+</script>
+
 </body>
 </html>
